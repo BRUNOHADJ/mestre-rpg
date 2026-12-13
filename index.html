@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mestre RPG: ficha</title>
+<meta name="claude:search" content="Ficha de personagem de D&amp;D 5e para celular. O jogador importa a ficha oficial em PDF e vê atributos, perícias, vida, ataques e magias, com botões para rolar dados com vantagem e desvantagem. Visual escuro e vermelho, estilo grimório de RPG de mesa.">
+<meta name="theme-color" content="#7a1424">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+
+<header class="topo">
+  <h1>Mestre RPG</h1>
+  <div class="topo-botoes">
+    <button id="btnAjuda" class="botao-fantasma" hidden>Ajuda</button>
+    <button id="btnTrocar" class="botao-fantasma" hidden>Fichas</button>
+  </div>
+</header>
+
+<main id="app">
+  <!-- Tela inicial (quando ainda não há ficha) -->
+  <section id="vazio" class="vazio">
+    <svg class="d20-grande" viewBox="0 0 100 100" aria-hidden="true">
+      <polygon points="50,4 92,28 92,72 50,96 8,72 8,28" />
+      <polygon class="face" points="50,22 76,64 24,64" />
+      <path d="M50 4 50 22 M92 28 76 64 M92 72 76 64 M50 96 76 64 M50 96 24 64 M8 72 24 64 M8 28 24 64 M8 28 50 22 M92 28 50 22 M24 64 76 64" />
+      <text x="50" y="55" text-anchor="middle">20</text>
+    </svg>
+    <h2>Sua ficha, na palma da mão</h2>
+    <p>Importe a ficha do seu personagem em PDF (a ficha oficial de D&amp;D 5e, preenchível) e jogue com vida, magias e dados sempre à mão.</p>
+    <label class="botao-principal">
+      Importar ficha em PDF
+      <input id="arquivoPdf" type="file" accept="application/pdf,.pdf" hidden>
+    </label>
+    <button id="btnBranco" class="botao-secundario">Criar ficha em branco</button>
+    <p id="msgImport" class="msg" role="status"></p>
+  </section>
+
+  <!-- A ficha (preenchida pelo main.js) -->
+  <section id="ficha" hidden></section>
+</main>
+
+<!-- Abas de navegação, fixas embaixo no celular -->
+<nav id="abas" class="abas" hidden>
+  <button data-aba="principal" class="ativa">Ficha</button>
+  <button data-aba="combate">Combate</button>
+  <button data-aba="magias">Magias</button>
+  <button data-aba="itens">Itens</button>
+  <button data-aba="sobre">História</button>
+</nav>
+
+<!-- Botão flutuante dos dados -->
+<button id="btnDados" class="fab" aria-label="Abrir dados" hidden>
+  <svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,6 90,29 90,71 50,94 10,71 10,29"/><text x="50" y="62" text-anchor="middle">d20</text></svg>
+</button>
+
+<!-- Bandeja de dados -->
+<div id="bandeja" class="folha" hidden>
+  <div class="folha-topo">
+    <h3>Rolar dados</h3>
+    <button id="fecharBandeja" class="botao-fantasma" aria-label="Fechar">Fechar</button>
+  </div>
+  <div id="botoesDados" class="grade-dados"></div>
+  <div class="linha-expr">
+    <output id="exprAtual">Escolha os dados</output>
+    <button id="limparExpr" class="botao-fantasma">Limpar</button>
+  </div>
+  <div class="linha-mod">
+    <span>Modificador</span>
+    <button id="modMenos" class="redondo" aria-label="Diminuir modificador">−</button>
+    <output id="modValor">+0</output>
+    <button id="modMais" class="redondo" aria-label="Aumentar modificador">+</button>
+  </div>
+  <button id="rolarBandeja" class="botao-principal largo">Rolar</button>
+  <h4>Últimas rolagens</h4>
+  <ol id="historico" class="historico"></ol>
+</div>
+
+<!-- Resultado de uma rolagem -->
+<div id="resultado" class="resultado" hidden role="dialog" aria-live="polite">
+  <div class="cartao-resultado">
+    <p id="resTitulo" class="res-titulo"></p>
+    <p id="resTotal" class="res-total"></p>
+    <p id="resSelo" class="res-selo"></p>
+    <p id="resDetalhe" class="res-detalhe"></p>
+    <div id="resAcoes" class="res-acoes"></div>
+    <button id="resFechar" class="botao-secundario largo">OK</button>
+  </div>
+</div>
+
+<!-- Janela de edição -->
+<dialog id="dlgEditar" class="dialogo"></dialog>
+<!-- Janela para trocar de ficha -->
+<dialog id="dlgFichas" class="dialogo"></dialog>
+
+<script src="vendor/pdf-lib.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

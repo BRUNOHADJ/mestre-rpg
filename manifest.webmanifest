@@ -1,0 +1,11 @@
+{
+  "name": "Mestre RPG",
+  "short_name": "Mestre RPG",
+  "description": "Ficha de personagem e dados para RPG de mesa com mestre de IA.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#131113",
+  "theme_color": "#7a1424",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

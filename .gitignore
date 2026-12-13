@@ -1,0 +1,4 @@
+# Fichas de teste e arquivos pessoais não vão para o GitHub
+*.pdf
+.DS_Store
+node_modules/

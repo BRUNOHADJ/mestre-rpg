@@ -685,6 +685,7 @@ function receberDaMesa(msg) {
   if (!msg || typeof msg !== 'object') return;
   if (msg.tipo === 'narracao') mostrarFala(msg.texto);
   if (msg.tipo === 'bemvindo') {
+    enviarFichaLogo(); // a mesa pode ter sido recarregada: manda a ficha de novo
     if (Array.isArray(msg.narracoes) && msg.narracoes.length) mostrarFala(msg.narracoes.at(-1));
     if (msg.ia) { $('#formAcao').hidden = false; $('#falaMestre').hidden = false; if (!$('#falaTexto').textContent) $('#falaTexto').textContent = 'Conectado! Quando a aventura começar, a fala do mestre aparece aqui.'; }
   }

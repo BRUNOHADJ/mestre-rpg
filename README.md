@@ -18,7 +18,7 @@ Um mestre de RPG com IA para jogar com os amigos na mesma mesa: o PC (ou a TV) n
 ├── js/
 │   ├── main.js             Celular: desenha a ficha, trata cliques, conversa com a mesa
 │   ├── mesa.js             TV: grupo, rolagens, narração com voz, combate
-│   ├── conexao.js          Liga celular e TV direto, sem servidor (PeerJS/WebRTC)
+│   ├── conexao.js          Liga celular e TV: direto (PeerJS) ou pelo "correio" MQTT público
 │   ├── ia/gemini.js        Conversa com a IA (trocável por outro provedor)
 │   ├── ia/mestre.js        O agente mestre: instruções + ferramentas + ciclo
 │   ├── ia/aventuras.js     Aventuras prontas
@@ -29,7 +29,7 @@ Um mestre de RPG com IA para jogar com os amigos na mesma mesa: o PC (ou a TV) n
 │   └── tutorial.js         Tour guiado (botão Ajuda)
 ├── sistemas/
 │   └── dnd5e-2014.js       O "encaixe" de regras do D&D 2014
-├── vendor/                 Bibliotecas prontas: pdf-lib, PeerJS, qrcode (licença MIT)
+├── vendor/                 Bibliotecas prontas: pdf-lib, PeerJS, MQTT.js, qrcode (licenças MIT)
 ├── manifest.webmanifest    Permite "instalar" o site na tela do celular
 └── icone.svg               Ícone do app
 ```

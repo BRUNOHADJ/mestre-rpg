@@ -654,6 +654,9 @@ function conectarMesa(cod) {
     aoAbrir: () => { estadoMesa = 'conectado'; atualizarBotaoMesa(); enviarFichaLogo(); },
     aoMensagem: receberDaMesa,
     aoFechar: () => { if (conexaoMesa) { estadoMesa = 'conectando'; atualizarBotaoMesa(); } },
+    aoDemora: (n) => {
+      if (n === 2) mostrarAviso(`A conexão com a mesa ${codigoMesa} está demorando. Continuo tentando. Se não entrar, conecte o celular no mesmo Wi-Fi do PC.`);
+    },
     aoErro: (tipo) => {
       const cod = codigoMesa;
       sairDaMesa();

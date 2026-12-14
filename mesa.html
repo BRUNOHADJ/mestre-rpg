@@ -24,6 +24,7 @@
     <button id="btnIA" class="btn">Mestre IA</button>
     <button id="btnConvidar" class="btn">Convidar jogadores</button>
     <label class="btn">Imagem da cena<input id="arqCena" type="file" accept="image/*" hidden></label>
+    <button id="btnHistorico" class="btn">Histórico</button>
     <button id="btnVoz" class="btn" aria-pressed="true">Voz: ligada</button>
     <button id="btnTela" class="btn">Tela cheia</button>
   </div>
@@ -32,12 +33,13 @@
 <main class="mesa">
   <section class="cena" aria-label="Cena atual">
     <div id="cenaImg" class="cena-img"></div>
+    <div id="cenaImgNova" class="cena-img nova"></div>
     <div class="cena-sombra"></div>
     <div id="tituloCena" class="titulo-cena" hidden></div>
     <div id="narracao" class="narracao" aria-live="polite">
       <p>A aventura ainda não começou. Convide os jogadores e toque em <b>Mestre IA</b> para começar.</p>
     </div>
-    <div id="pensando" class="pensando" hidden><span class="pontos"><i></i><i></i><i></i></span> <span id="pensandoTexto">O mestre está pensando…</span></div>
+    <div id="statusJogo" class="status-jogo" hidden><span id="statusPontos" class="pontos" hidden><i></i><i></i><i></i></span> <span id="statusTexto"></span></div>
   </section>
 
   <aside class="grupo">
@@ -86,6 +88,11 @@
     </label>
     <p class="dica">Crie a sua em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (botão <b>Create API key</b>). A chave fica salva só neste aparelho e vai direto para o Google.</p>
     <fieldset id="iaAventuras" class="aventuras"><legend>Aventura</legend></fieldset>
+    <fieldset class="aventuras"><legend>Imagens das cenas</legend>
+      <label><input type="radio" name="imagens" value="gratis"><b>Grátis</b><small>Pollinations: sem custo, pode demorar até 1 minuto para aparecer.</small></label>
+      <label><input type="radio" name="imagens" value="gemini"><b>Gemini (pago)</b><small>Mais bonitas. Cerca de R$ 0,25 por imagem; precisa de faturamento ativo no Google. Limite de 40 por aventura.</small></label>
+      <label><input type="radio" name="imagens" value="desligado"><b>Desligadas</b><small>Só a paisagem desenhada, com a cor do ambiente.</small></label>
+    </fieldset>
     <textarea id="iaPropria" rows="4" hidden placeholder="Ex.: O grupo precisa escoltar uma caravana de especiarias por um deserto onde há bandidos e um djinn preso numa lâmpada."></textarea>
     <p id="iaMsg" class="msg-ia"></p>
     <div class="rodape-ia">
@@ -94,6 +101,13 @@
       <button type="submit" class="btn principal" id="iaComecar">Começar aventura nova</button>
     </div>
   </form>
+</dialog>
+
+<!-- Histórico da aventura -->
+<dialog id="dlgHistorico" class="dialogo dialogo-ia">
+  <h3>O que aconteceu até agora</h3>
+  <div id="listaHistorico" class="lista-historico"></div>
+  <form method="dialog" class="rodape-ia"><button class="btn principal">Fechar</button></form>
 </dialog>
 
 <!-- Convite com QR code -->

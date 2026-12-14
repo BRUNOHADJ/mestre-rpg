@@ -685,10 +685,20 @@ function receberDaMesa(msg) {
     if (Array.isArray(msg.narracoes) && msg.narracoes.length) mostrarFala(msg.narracoes.at(-1));
     if (msg.ia) { $('#formAcao').hidden = false; $('#falaMestre').hidden = false; if (!$('#falaTexto').textContent) $('#falaTexto').textContent = 'Conectado! Quando a aventura começar, a fala do mestre aparece aqui.'; }
   }
-  if (msg.tipo === 'pensando') $('#mestrePensando').hidden = !msg.sim;
+  if (msg.tipo === 'status') mostrarStatus(msg);
   if (msg.tipo === 'pedido' && msg.id && msg.pedido) receberPedido(msg.id, msg.pedido);
   if (msg.tipo === 'pedido-cancelado') { pedidos.delete(msg.id); mostrarProximoPedido(); }
   if (msg.tipo === 'comando' && msg.comando) aplicarComando(msg.comando);
+}
+// Linha que diz o que a mesa espera: "pensando…", "Sua vez!", "Lyra: role Furtividade"
+function mostrarStatus({ texto, modo, alvo }) {
+  const eu = fichaAtiva()?.nome;
+  const minhaVez = Array.isArray(alvo) && alvo.includes(eu);
+  const el = $('#mestrePensando');
+  el.textContent = minhaVez && modo === 'vez' ? 'Sua vez! O que você faz?' : modo === 'pensando' ? 'pensando…' : (texto || '');
+  el.hidden = !texto;
+  $('#falaMestre').classList.toggle('sua-vez', minhaVez || (modo === 'vez' && !alvo));
+  if (minhaVez && modo === 'vez') navigator.vibrate?.([80, 60, 80]);
 }
 function mostrarFala(texto) {
   $('#falaTexto').textContent = String(texto || '');

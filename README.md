@@ -22,6 +22,7 @@ Um mestre de RPG com IA para jogar com os amigos na mesma mesa: o PC (ou a TV) n
 │   ├── ia/gemini.js        Conversa com a IA (trocável por outro provedor)
 │   ├── ia/mestre.js        O agente mestre: instruções + ferramentas + ciclo
 │   ├── ia/aventuras.js     Aventuras prontas
+│   ├── ia/imagens.js       Ilustração de cada cena (grátis ou Gemini pago)
 │   ├── importar-pdf.js     Lê os campos do PDF (não sabe nada de D&D)
 │   ├── dados.js            Rolador de dados (sorteio de verdade, com crypto)
 │   ├── armazenamento.js    Salva as fichas no navegador
@@ -62,5 +63,5 @@ Depois, abra `http://localhost:8000` no navegador. (Na etapa de publicar no GitH
 
 ## O que vem depois
 
-- 2d: mapa e imagens geradas para as cenas; voz melhor (paga, com limite de gasto)
+- 2d: mapa; voz melhor (paga, com limite de gasto)
 - Ficha escaneada/foto (via IA), exportar de volta para PDF, modo offline

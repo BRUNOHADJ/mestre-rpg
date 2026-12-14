@@ -11,6 +11,7 @@ import { criarMesa, gerarCodigo } from './conexao.js';
 import { criarMestre } from './ia/mestre.js';
 import { escolherModelo } from './ia/gemini.js';
 import { AVENTURAS } from './ia/aventuras.js';
+import { gerarImagem } from './ia/imagens.js';
 import { rolar, descrever } from './dados.js';
 
 const $ = (s) => document.querySelector(s);
@@ -23,7 +24,6 @@ let codigo = ler('mestre-rpg:mesa-codigo', null) || gerarCodigo();
 let vozLigada = ler('mestre-rpg:mesa-voz', true);
 const jogadores = new Map();   // fichaId -> { ficha, peerId, conectado }
 const peerParaFicha = new Map();
-let narracoes = ler('mestre-rpg:mesa-narracoes', []);
 let mesa = null;
 
 // ---------- Cena padrão: uma paisagem noturna desenhada em SVG ----------
@@ -55,7 +55,7 @@ function abrirMesa() {
     aoAbrir: () => { gravar('mestre-rpg:mesa-codigo', codigo); atualizarStatus(); },
     aoConectar: (peerId) => {
       // Manda as narrações recentes pra quem acabou de chegar
-      mesa.enviarPara(peerId, { tipo: 'bemvindo', codigo, narracoes: narracoes.slice(-3), ia: true });
+      mesa.enviarPara(peerId, { tipo: 'bemvindo', codigo, narracoes: narracoesRecentes(), ia: true });
       atualizarStatus();
     },
     aoMensagem: receber,
@@ -167,66 +167,114 @@ desenharFeed();
 $('#anuncio').addEventListener('click', () => { $('#anuncio').hidden = true; });
 
 // ---------- Narração ----------
+// O "diário" guarda tudo: o que os jogadores disseram e o que o mestre narrou.
+// A TV mostra as últimas entradas como legenda; o botão Histórico mostra tudo.
+let diario = ler('mestre-rpg:mesa-diario', []);
+const guardarDiario = () => { diario = diario.slice(-150); gravar('mestre-rpg:mesa-diario', diario); };
+const narracoesRecentes = () => diario.filter((e) => e.quem === 'mestre').slice(-3).map((e) => e.texto);
+
 // Fala de NPC: uma linha no formato  Nome: "fala"
 const LINHA_NPC = /^\s*([A-ZÀ-Ý][\wÀ-ÿ'’\- ]{0,30}?)\s*:\s*["“«—-]\s*(.+?)["”»]?\s*$/;
 const limpar = (t) => String(t).replace(/\*\*?|__|#+\s/g, '');
 
-function htmlNarracao(texto) {
-  return limpar(texto).split(/\n+/).filter((l) => l.trim()).map((linha) => {
+// Quebra a narração em pedaços: frases do narrador e falas de NPC.
+// Os mesmos pedaços servem para a legenda e para a voz.
+function pedacosDe(texto) {
+  const out = [];
+  for (const linha of limpar(texto).split(/\n+/)) {
+    if (!linha.trim()) continue;
     const m = linha.match(LINHA_NPC);
-    if (m) return `<span class="npc"><b>${esc(m[1])}:</b> “${esc(m[2])}”</span>`;
-    return esc(linha);
-  }).join('<br>');
+    if (m) { out.push({ npc: m[1], t: m[2], quebra: true }); continue; }
+    const frases = linha.match(/[^.!?…]+[.!?…]*["”»]?\s*/g) || [linha];
+    frases.forEach((f, i) => { if (f.trim()) out.push({ t: f.trim(), quebra: i === 0 && out.length > 0 }); });
+  }
+  return out;
 }
 
-function desenharNarracao(nova = false) {
-  if (!narracoes.length) return;
-  const ultimas = narracoes.slice(-2);
-  $('#narracao').innerHTML = ultimas.map((t, i) =>
-    `<p class="${nova && i === ultimas.length - 1 ? 'fala-nova' : ''}" style="${i < ultimas.length - 1 ? 'opacity:.5' : ''}">${htmlNarracao(t)}</p>`).join('');
+function htmlMestre(texto, comVoz) {
+  return pedacosDe(texto).map((p, i) => {
+    const cls = `p-voz${comVoz ? ' por-dizer' : ''}`;
+    const conteudo = p.npc ? `<span class="npc"><b>${esc(p.npc)}:</b> “${esc(p.t)}”</span>` : esc(p.t);
+    return `${p.quebra ? '<br>' : ''}<span class="${cls}" data-p="${i}">${conteudo}</span> `;
+  }).join('');
+}
+
+// Mostra o último pedido dos jogadores + a resposta do mestre (e a anterior, apagadinha)
+function desenharNarracao(novaComVoz = false) {
+  if (!diario.length) return;
+  let inicio = diario.length - 1;
+  // Volta até pegar a última fala de mestre anterior + as falas de jogador que vieram depois dela
+  let mestres = 0;
+  for (let i = diario.length - 1; i >= 0; i--) {
+    if (diario[i].quem === 'mestre') mestres++;
+    if (mestres > 2) break;
+    inicio = i;
+  }
+  const trecho = diario.slice(inicio);
+  const ultimoMestre = trecho.map((e) => e.quem).lastIndexOf('mestre');
+  $('#narracao').innerHTML = trecho.map((e, i) => {
+    const velha = i < ultimoMestre && e.quem === 'mestre';
+    if (e.quem === 'jogador') return `<p class="jogador ${i < ultimoMestre - 1 ? 'velha' : ''}"><b>${esc(e.nome)}:</b> ${esc(e.texto)}</p>`;
+    const ehNova = i === ultimoMestre;
+    return `<p class="${velha ? 'velha' : ''} ${ehNova ? 'fala-nova atual' : ''}">${htmlMestre(e.texto, ehNova && novaComVoz)}</p>`;
+  }).join('');
   $('#narracao').scrollTop = $('#narracao').scrollHeight;
 }
 desenharNarracao();
 
 function narrar(texto) {
-  narracoes.push(texto);
-  narracoes = narracoes.slice(-30);
-  gravar('mestre-rpg:mesa-narracoes', narracoes);
-  desenharNarracao(true);
-  falar(texto);
+  diario.push({ quem: 'mestre', texto });
+  guardarDiario();
+  const comVoz = vozLigada && 'speechSynthesis' in window && vozesPt().length > 0;
+  desenharNarracao(comVoz);
+  if (comVoz) falar(texto, $('#narracao p.atual'));
   mesa?.enviarTodos({ tipo: 'narracao', texto: limpar(texto) });
 }
+
+function registrarJogador(nome, texto) {
+  diario.push({ quem: 'jogador', nome, texto });
+  guardarDiario();
+  desenharNarracao();
+}
+
+$('#btnHistorico').addEventListener('click', () => {
+  $('#listaHistorico').innerHTML = diario.length ? diario.map((e) => e.quem === 'jogador'
+    ? `<p class="jogador"><b>${esc(e.nome)}:</b> ${esc(e.texto)}</p>`
+    : `<p>${htmlMestre(e.texto, false)}</p>`).join('') : '<p>A aventura ainda não começou.</p>';
+  $('#dlgHistorico').showModal();
+  $('#listaHistorico').scrollTop = 1e6;
+});
 
 // ---------- Voz (grátis, do navegador) ----------
 // O narrador usa uma voz; cada NPC ganha um tom e velocidade próprios,
 // calculados a partir do nome (assim o mesmo NPC sempre soa igual).
+// Enquanto fala, a frase da vez acende na tela, como uma legenda.
 function hashNome(nome) { let h = 0; for (const c of nome) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
-function vozesPt() { return speechSynthesis.getVoices().filter((v) => v.lang?.toLowerCase().startsWith('pt')); }
-function falar(texto) {
-  if (!vozLigada || !('speechSynthesis' in window)) return;
+function vozesPt() { return 'speechSynthesis' in window ? speechSynthesis.getVoices().filter((v) => v.lang?.toLowerCase().startsWith('pt')) : []; }
+function falar(texto, paragrafo) {
   const vozes = vozesPt();
   const narrador = vozes.find((v) => /br/i.test(v.lang)) || vozes[0];
-  const pedacos = [];
-  for (const linha of limpar(texto).split(/\n+/)) {
-    if (!linha.trim()) continue;
-    const m = linha.match(LINHA_NPC);
-    if (m) {
-      const h = hashNome(m[1]);
-      pedacos.push({ t: m[2], voz: vozes.length > 1 ? vozes[h % vozes.length] : narrador, tom: 0.6 + (h % 9) / 10, vel: 0.9 + ((h >> 4) % 4) / 20 });
-    } else {
-      // Frases separadas: o Chrome corta falas muito longas
-      for (const frase of linha.match(/[^.!?…]+[.!?…]*/g) || [linha]) if (frase.trim()) pedacos.push({ t: frase.trim(), voz: narrador, tom: 1, vel: 0.95 });
-    }
-  }
-  for (const p of pedacos) {
+  const spans = paragrafo ? [...paragrafo.querySelectorAll('.p-voz')] : [];
+  const mostrarTudo = () => spans.forEach((s) => s.classList.remove('por-dizer', 'falando'));
+  pedacosDe(texto).forEach((p, i) => {
     const fala = new SpeechSynthesisUtterance(p.t);
     fala.lang = 'pt-BR';
-    if (p.voz) fala.voice = p.voz;
-    fala.pitch = p.tom; fala.rate = p.vel;
+    if (p.npc) {
+      const h = hashNome(p.npc);
+      fala.voice = vozes.length > 1 ? vozes[h % vozes.length] : narrador;
+      fala.pitch = 0.6 + (h % 9) / 10; fala.rate = 0.9 + ((h >> 4) % 4) / 20;
+    } else { if (narrador) fala.voice = narrador; fala.pitch = 1; fala.rate = 0.95; }
+    fala.onstart = () => {
+      spans.forEach((s, j) => { s.classList.toggle('por-dizer', j > i); s.classList.toggle('falando', j === i); });
+      spans[i]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+    fala.onend = () => { if (i === spans.length - 1) mostrarTudo(); };
+    fala.onerror = mostrarTudo;
     speechSynthesis.speak(fala);
-  }
+  });
+  // Segurança: se a voz travar, mostra o texto inteiro depois de um tempo
+  setTimeout(mostrarTudo, 4000 + texto.length * 90);
 }
-
 
 // ---------- Botões do topo ----------
 function atualizarBotaoVoz() {
@@ -288,9 +336,8 @@ const ferramentasDaMesa = {
   salvar: (k, v) => gravar(`mestre-rpg:${k}`, v),
   anunciar: (r) => anunciarRolagem(r),
   pensando(sim, aviso) {
-    $('#pensando').hidden = !sim;
-    $('#pensandoTexto').textContent = aviso || 'O mestre está pensando…';
-    mesa?.enviarTodos({ tipo: 'pensando', sim: !!sim });
+    estadoPensando = sim ? (aviso || 'O mestre está pensando…') : null;
+    atualizarStatusJogo();
   },
   erro(texto, falaOriginal) {
     $('#erroTexto').textContent = texto;
@@ -358,6 +405,7 @@ function rolarAqui(id) {
 }
 
 function desenharPedidos() {
+  atualizarStatusJogo();
   $('#painelPedidos').hidden = pendentes.size === 0;
   $('#pedidos').innerHTML = [...pendentes].map(([id, p]) => `
     <li><b>${esc(p.nome)}: ${esc(p.pedido.titulo)}</b>
@@ -370,6 +418,7 @@ $('#pedidos').addEventListener('click', (e) => {
 });
 
 function desenharCombate(c) {
+  atualizarStatusJogo();
   $('#painelCombate').hidden = !c;
   if (!c) return;
   $('#rodada').textContent = c.ordem.length ? `rodada ${c.rodada}` : 'rolando iniciativa…';
@@ -382,16 +431,76 @@ function desenharCombate(c) {
   }).join('');
 }
 
-function mostrarAmbiente(c) {
+// ---------- Linha de status: diz claramente o que a mesa está esperando ----------
+let estadoPensando = null;
+let ultimoStatus = '';
+function atualizarStatusJogo() {
+  let texto = ''; let tipo = ''; let alvo = null;
+  const c = mestre?.combate();
+  if (pendentes.size) {
+    const p = [...pendentes.values()];
+    const nomes = [...new Set(p.map((x) => x.nome))];
+    texto = `🎲 ${nomes.join(' e ')}: role ${p[0].pedido.titulo} no celular`;
+    tipo = 'rolar'; alvo = nomes;
+  } else if (estadoPensando) {
+    texto = estadoPensando; tipo = 'pensando';
+  } else if (c?.ordem?.length && c.ordem[c.vez]?.lado === 'jogador') {
+    texto = `⚔️ Vez de ${c.ordem[c.vez].nome}: o que você faz?`; tipo = 'vez'; alvo = [c.ordem[c.vez].nome];
+  } else if (mestre && diario.some((e) => e.quem === 'mestre')) {
+    texto = 'O que vocês fazem? Digam no celular ou escrevam aqui embaixo.'; tipo = 'vez';
+  }
+  $('#statusJogo').hidden = !texto;
+  $('#statusJogo').className = `status-jogo ${tipo}`;
+  $('#statusTexto').textContent = texto;
+  $('#statusPontos').hidden = tipo !== 'pensando';
+  const chave = JSON.stringify([texto, alvo]);
+  if (chave !== ultimoStatus) {
+    ultimoStatus = chave;
+    mesa?.enviarTodos({ tipo: 'status', texto, modo: tipo, alvo });
+  }
+}
+
+// ---------- Cena: título, cor do ambiente e ilustração gerada ----------
+let pedidoImagem = 0;
+function trocarImagem(url) {
+  const nova = $('#cenaImgNova');
+  nova.style.backgroundImage = `url("${url}")`;
+  nova.classList.add('mostrar');
+  setTimeout(() => {
+    $('#cenaImg').style.backgroundImage = `url("${url}")`;
+    nova.classList.remove('mostrar');
+  }, 2600);
+  $('.cena').classList.add('foto');
+}
+async function mostrarAmbiente(c) {
   $('.cena').dataset.ambiente = c?.ambiente || '';
   $('#tituloCena').hidden = !c?.titulo;
   $('#tituloCena').textContent = c?.titulo || '';
+  if (!c) return;
+  if (c.url) { trocarImagem(c.url); return; }          // já gerada antes (ao recarregar a página)
+  // Enquanto a ilustração não chega, mostra a paisagem desenhada com a cor do ambiente
+  mostrarCena(CENA_PADRAO);
+  const modo = iaConfig.imagens || 'gratis';
+  if (!c.imagem || modo === 'desligado') return;
+  const meu = ++pedidoImagem;
+  let modoUsado = modo;
+  if (modo === 'gemini' && (iaConfig.pagas || 0) >= 40) modoUsado = 'gratis'; // limite de gasto
+  try {
+    const { url, fonte } = await gerarImagem(c.imagem, { modo: modoUsado, chave: iaConfig.chave });
+    if (fonte === 'gemini') { iaConfig.pagas = (iaConfig.pagas || 0) + 1; gravar('mestre-rpg:ia-config', iaConfig); }
+    if (meu !== pedidoImagem) return;                   // a cena já mudou de novo
+    trocarImagem(url);
+    c.url = url;
+    if (!gravar('mestre-rpg:ia-cena', c)) { delete c.url; }
+  } catch (e) {
+    console.warn('Não consegui gerar a imagem da cena:', e.message);
+  }
 }
 
 // ---------- Jogadores falando com o mestre ----------
 function enviarAoMestre(nome, texto) {
   if (!mestre) { abrirConfigIA('Configure o mestre IA para começar a aventura.'); return; }
-  mesa?.enviarTodos({ tipo: 'acao-recebida', nome, texto });
+  registrarJogador(nome, texto);
   mestre.acao(nome, texto);
 }
 
@@ -436,7 +545,7 @@ if (Reconhecer) {
 $('#erroFechar').addEventListener('click', () => { $('#erroIA').hidden = true; });
 
 // ---------- Configuração do mestre IA ----------
-let iaConfig = ler('mestre-rpg:ia-config', { chave: '', aventura: 'nova', propria: '' });
+let iaConfig = ler('mestre-rpg:ia-config', { chave: '', aventura: 'nova', propria: '', imagens: 'gratis' });
 
 $('#iaAventuras').innerHTML += AVENTURAS.map((a) => `
   <label><input type="radio" name="aventura" value="${a.id}"><b>${esc(a.nome)}</b><small>${esc(a.descricao)}</small></label>`).join('');
@@ -448,6 +557,7 @@ function abrirConfigIA(msg = '') {
   $('#iaChave').value = iaConfig.chave || '';
   $('#formIA').aventura.value = iaConfig.aventura || 'nova';
   $('#iaPropria').value = iaConfig.propria || '';
+  $('#formIA').imagens.value = iaConfig.imagens || 'gratis';
   $('#iaPropria').hidden = iaConfig.aventura !== 'propria';
   $('#iaMsg').textContent = msg;
   $('#iaContinuar').hidden = !(ler('mestre-rpg:ia-historico', []).length && iaConfig.modelo);
@@ -466,7 +576,7 @@ async function prepararMestre() {
   try {
     // Só pergunta os modelos de novo se a chave mudou
     const modelos = chave === iaConfig.chave && iaConfig.modelo ? iaConfig : await escolherModelo(chave);
-    iaConfig = { chave, aventura, propria, modelo: modelos.modelo, reserva: modelos.reserva };
+    iaConfig = { ...iaConfig, chave, aventura, propria, imagens: $('#formIA').imagens.value || 'gratis', modelo: modelos.modelo, reserva: modelos.reserva };
     gravar('mestre-rpg:ia-config', iaConfig);
   } catch (e) {
     $('#iaMsg').textContent = e.amigavel || `Não consegui usar essa chave: ${e.message}`;
@@ -486,7 +596,8 @@ $('#formIA').addEventListener('submit', async (e) => {
   const m = await prepararMestre();
   if (!m) return;
   if (!jogadores.size && !confirm('Ninguém entrou na mesa ainda. Começar mesmo assim? (os jogadores podem entrar depois)')) return;
-  narracoes = []; gravar('mestre-rpg:mesa-narracoes', narracoes);
+  diario = []; guardarDiario();
+  iaConfig.pagas = 0; gravar('mestre-rpg:ia-config', iaConfig);
   $('#narracao').innerHTML = '';
   m.comecar();
 });
@@ -506,4 +617,5 @@ if (iaConfig.chave && iaConfig.modelo) {
 }
 
 // Começa!
+atualizarStatusJogo();
 abrirMesa();

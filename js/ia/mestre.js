@@ -56,7 +56,7 @@ const INSTRUCOES = `Você é o MESTRE de uma mesa de Dungeons & Dragons 5ª edi�
 
 ## Memória
 - Use anotar para guardar fatos importantes que você não pode esquecer (nomes de NPCs, promessas, pistas, objetivos, tesouros). As anotações aparecem sempre para você, mesmo quando a conversa antiga for apagada.
-- Use mudar_cena quando o grupo chegar a um lugar novo.`;
+- Use mudar_cena SEMPRE que o grupo chegar a um lugar novo ou a cena mudar muito (ex.: começa uma luta, anoitece): a TV gera uma ilustração com a descrição em inglês que você mandar.`;
 
 // ---------------------------------------------------------------------
 // Ferramentas que a IA pode chamar (o "cardápio" do agente)
@@ -196,8 +196,9 @@ export const FERRAMENTAS = [
       properties: {
         titulo: { type: 'string', description: 'Nome do lugar. Ex.: "Vau do Pinho".' },
         ambiente: { type: 'string', enum: AMBIENTES },
+        imagem: { type: 'string', description: 'Descrição visual da cena EM INGLÊS para gerar a ilustração (lugar, hora do dia, clima, luz, criaturas visíveis). Sem nomes próprios. Ex.: "small wooden hunting village at the edge of a pine forest, first snow, dusk, smoke from chimneys".' },
       },
-      required: ['titulo', 'ambiente'],
+      required: ['titulo', 'ambiente', 'imagem'],
     },
   },
   {
@@ -473,7 +474,7 @@ ${notas.length ? notas.map((n) => `- ${n}`).join('\n') : '(nenhuma ainda)'}`;
       }
 
       case 'mudar_cena': {
-        cena = { titulo: String(a.titulo || ''), ambiente: AMBIENTES.includes(a.ambiente) ? a.ambiente : 'noite' };
+        cena = { titulo: String(a.titulo || ''), ambiente: AMBIENTES.includes(a.ambiente) ? a.ambiente : 'noite', imagem: String(a.imagem || '') };
         mesa.cenaMudou(cena); guardarTudo();
         return { ok: true };
       }

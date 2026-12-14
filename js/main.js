@@ -613,14 +613,21 @@ let estadoMesa = 'fora'; // fora | conectando | conectado
 let codigoPendente = (location.hash.match(/^#mesa-([A-Za-z]{4})$/) || [])[1]?.toUpperCase() || null;
 if (codigoPendente) history.replaceState(null, '', location.pathname);
 
-// Só o que a TV precisa saber (nada de história nem equipamento)
+// O que a TV (e o mestre IA) precisa saber. Fica de fora a história
+// longa, o equipamento e os dados pessoais do jogador.
 function resumoFicha(f) {
   const c = sistema.calcular(f);
+  const curto = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
   return {
-    id: f.id, nome: f.nome, classe: f.classe, nivel: f.nivel, raca: f.raca,
-    pvAtual: f.pvAtual, pvMax: f.pvMax, pvTemp: f.pvTemp, ca: f.ca, condicoes: f.condicoes,
+    id: f.id, nome: f.nome, classe: f.classe, nivel: f.nivel, raca: f.raca, antecedente: f.antecedente,
+    pvAtual: f.pvAtual, pvMax: f.pvMax, pvTemp: f.pvTemp, ca: f.ca, condicoes: f.condicoes, deslocamento: f.deslocamento,
     percepcaoPassiva: c.percepcaoPassiva, iniciativa: c.iniciativa,
-    espacos: (f.magia?.niveis || []).map((n) => ({ nivel: n.nivel, total: n.total, usados: n.usados })),
+    atributos: f.atributos, mod: c.mod, salvaguardas: c.salvaguardas, pericias: c.pericias,
+    ataques: (f.ataques || []).map((a) => ({ nome: a.nome, bonus: a.bonus, dano: a.dano })),
+    magia: f.magia ? { cd: f.magia.cd, ataque: f.magia.ataque, truques: f.magia.truques } : null,
+    espacos: (f.magia?.niveis || []).map((n) => ({ nivel: n.nivel, total: n.total, usados: n.usados, magias: n.magias })),
+    idiomas: curto(f.proficienciasIdiomas, 300),
+    tracos: curto(f.caracteristicas, 700),
   };
 }
 let timerEnvio = 0;
@@ -667,17 +674,107 @@ function sairDaMesa() {
   conexaoMesa = null;
   estadoMesa = 'fora';
   atualizarBotaoMesa();
+  $('#formAcao').hidden = true;
+  $('#pedidoMestre').hidden = true;
+  pedidos.clear();
 }
 function receberDaMesa(msg) {
   if (!msg || typeof msg !== 'object') return;
   if (msg.tipo === 'narracao') mostrarFala(msg.texto);
-  if (msg.tipo === 'bemvindo' && Array.isArray(msg.narracoes) && msg.narracoes.length) mostrarFala(msg.narracoes.at(-1));
+  if (msg.tipo === 'bemvindo') {
+    if (Array.isArray(msg.narracoes) && msg.narracoes.length) mostrarFala(msg.narracoes.at(-1));
+    if (msg.ia) { $('#formAcao').hidden = false; $('#falaMestre').hidden = false; if (!$('#falaTexto').textContent) $('#falaTexto').textContent = 'Conectado! Quando a aventura começar, a fala do mestre aparece aqui.'; }
+  }
+  if (msg.tipo === 'pensando') $('#mestrePensando').hidden = !msg.sim;
+  if (msg.tipo === 'pedido' && msg.id && msg.pedido) receberPedido(msg.id, msg.pedido);
+  if (msg.tipo === 'pedido-cancelado') { pedidos.delete(msg.id); mostrarProximoPedido(); }
+  if (msg.tipo === 'comando' && msg.comando) aplicarComando(msg.comando);
 }
 function mostrarFala(texto) {
   $('#falaTexto').textContent = String(texto || '');
   $('#falaMestre').hidden = false;
+  $('#falaMestre').classList.remove('recolhida');
 }
-$('#fecharFala').addEventListener('click', () => { $('#falaMestre').hidden = true; });
+$('#fecharFala').addEventListener('click', () => {
+  // Com o mestre IA, a caixa fica (só recolhe o texto); sem ele, some
+  if ($('#formAcao').hidden) $('#falaMestre').hidden = true;
+  else $('#falaMestre').classList.toggle('recolhida');
+});
+
+// ---------- O jogador diz o que faz ----------
+$('#formAcao').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const texto = $('#txtAcao').value.trim();
+  if (!texto) return;
+  if (!conexaoMesa?.conectado()) { mostrarAviso('Você não está conectado à mesa. Toque em Mesa para entrar.'); return; }
+  conexaoMesa.enviar({ tipo: 'acao', texto });
+  $('#txtAcao').value = '';
+  $('#txtAcao').blur();
+});
+$('#txtAcao').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#formAcao').requestSubmit(); }
+});
+const Reconhecer = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Reconhecer) {
+  $('#btnMicCel').hidden = false;
+  let rec = null;
+  $('#btnMicCel').addEventListener('click', () => {
+    if (rec) { rec.stop(); return; }
+    rec = new Reconhecer();
+    rec.lang = 'pt-BR'; rec.interimResults = true;
+    $('#btnMicCel').classList.add('ouvindo');
+    rec.onresult = (ev) => { $('#txtAcao').value = [...ev.results].map((r) => r[0].transcript).join(' '); };
+    rec.onend = () => { rec = null; $('#btnMicCel').classList.remove('ouvindo'); };
+    rec.start();
+  });
+}
+
+// ---------- O mestre pede uma rolagem ----------
+const pedidos = new Map(); // id -> pedido (podem chegar vários, ex.: ataque e depois dano)
+function receberPedido(id, pedido) {
+  pedidos.set(id, pedido);
+  mostrarProximoPedido();
+  navigator.vibrate?.(150);
+}
+function mostrarProximoPedido() {
+  const [id, p] = pedidos.entries().next().value || [];
+  if (!id) { $('#pedidoMestre').hidden = true; return; }
+  const modo = p.modo && p.modo !== 'normal' ? ` com ${p.modo}` : '';
+  $('#pedidoTitulo').textContent = p.titulo;
+  $('#pedidoMotivo').textContent = [p.motivo, modo && `Role${modo}.`].filter(Boolean).join(' · ');
+  $('#pedidoRolar').textContent = `Rolar ${p.expr}${modo}`;
+  $('#pedidoRolar').dataset.id = id;
+  $('#pedidoMestre').hidden = false;
+  $('#pedidoRolar').focus();
+}
+$('#pedidoRolar').addEventListener('click', () => {
+  const id = $('#pedidoRolar').dataset.id;
+  const p = pedidos.get(id);
+  if (!p) return;
+  const res = rolar(p.expr, { modo: p.modo || 'normal', critico: !!p.critico });
+  if (!res) return;
+  pedidos.delete(id);
+  $('#pedidoMestre').hidden = true;
+  mostrarResultado(p.titulo, res);
+  conexaoMesa?.enviar({ tipo: 'resposta', id, total: res.total, natural: res.natural, detalhe: descrever(res) });
+  // Se tiver outro pedido na fila, mostra depois de fechar o resultado
+  if (pedidos.size) setTimeout(mostrarProximoPedido, 1200);
+});
+
+// ---------- O mestre muda a ficha (dano, cura, magia, condição) ----------
+function aplicarComando(c) {
+  const f = fichaAtiva();
+  if (!f) return;
+  if (c.acao === 'pv' && Number.isFinite(c.delta)) mudarPV(f, c.delta);
+  else if (c.acao === 'espaco' && f.magia) {
+    const n = f.magia.niveis.find((x) => x.nivel === c.nivel);
+    if (n) { n.usados = Math.min(n.total, n.usados + 1); guardar(); desenhar(); }
+  } else if (c.acao === 'condicao' && c.condicao) {
+    f.condicoes = f.condicoes.filter((x) => x.toLowerCase() !== String(c.condicao).toLowerCase());
+    if (c.ativa) f.condicoes.push(c.condicao);
+    guardar(); desenhar();
+  }
+}
 
 $('#btnMesa').addEventListener('click', () => {
   const dlg = $('#dlgMesa');

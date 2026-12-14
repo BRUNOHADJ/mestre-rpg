@@ -27,9 +27,23 @@
 <main id="app">
   <!-- Última fala do mestre (chega da tela da mesa) -->
   <div id="falaMestre" class="fala-mestre" hidden aria-live="polite">
-    <b>Mestre</b>
+    <b>Mestre <small id="mestrePensando" hidden>pensando…</small></b>
     <p id="falaTexto"></p>
-    <button id="fecharFala" class="botao-fantasma" aria-label="Esconder fala do mestre">Ok</button>
+    <button id="fecharFala" class="botao-fantasma" aria-label="Esconder ou mostrar a fala do mestre">Ok</button>
+    <form id="formAcao" class="form-acao" hidden>
+      <textarea id="txtAcao" rows="1" placeholder="O que você faz?" aria-label="O que você faz?"></textarea>
+      <button id="btnMicCel" type="button" class="botao-fantasma" aria-label="Falar pelo microfone" hidden>🎤</button>
+      <button type="submit" class="botao-principal">Enviar</button>
+    </form>
+  </div>
+  <!-- O mestre pediu uma rolagem -->
+  <div id="pedidoMestre" class="pedido-mestre" hidden role="dialog" aria-labelledby="pedidoTitulo">
+    <div class="pedido-caixa">
+      <p class="pedido-de">O mestre pede</p>
+      <h3 id="pedidoTitulo"></h3>
+      <p id="pedidoMotivo" class="pedido-motivo"></p>
+      <button id="pedidoRolar" class="botao-principal pedido-botao">Rolar</button>
+    </div>
   </div>
   <!-- Tela inicial (quando ainda não há ficha) -->
   <section id="vazio" class="vazio">

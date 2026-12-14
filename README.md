@@ -2,23 +2,33 @@
 
 Um mestre de RPG com IA para jogar com os amigos na mesma mesa: o PC (ou a TV) narra a história e cada jogador usa a ficha do personagem no celular.
 
-**Etapa atual (2a):** ficha no celular. O site lê a ficha oficial de D&D 5e em PDF e vira uma ficha digital, com dados de verdade, tutorial guiado e tudo salvo no navegador.
+**Etapa atual (2c):**
+- **Celular (`index.html`):** ficha digital importada do PDF oficial de D&D 5e, dados de verdade, tutorial. O jogador diz o que faz e rola o que o mestre pede.
+- **PC/TV (`mesa.html`):** tela do mestre com QR code de convite, cena animada, cartões do grupo, rolagens ao vivo e combate.
+- **Mestre IA:** o Gemini (plano grátis do Google) narra, pede testes, aplica dano e conduz o combate. Quem rola os dados e guarda os números é sempre o código.
 
 ## Como os arquivos se organizam
 
 ```
-app/
-├── index.html              A página (estrutura da tela)
-├── css/estilo.css          O visual (cores, tamanhos, layout)
+./
+├── index.html              Ficha no celular
+├── mesa.html               Tela do mestre (PC/TV)
+├── css/estilo.css          Visual do celular
+├── css/mesa.css            Visual da TV
 ├── js/
-│   ├── main.js             Liga tudo: desenha a ficha, trata cliques
+│   ├── main.js             Celular: desenha a ficha, trata cliques, conversa com a mesa
+│   ├── mesa.js             TV: grupo, rolagens, narração com voz, combate
+│   ├── conexao.js          Liga celular e TV direto, sem servidor (PeerJS/WebRTC)
+│   ├── ia/gemini.js        Conversa com a IA (trocável por outro provedor)
+│   ├── ia/mestre.js        O agente mestre: instruções + ferramentas + ciclo
+│   ├── ia/aventuras.js     Aventuras prontas
 │   ├── importar-pdf.js     Lê os campos do PDF (não sabe nada de D&D)
 │   ├── dados.js            Rolador de dados (sorteio de verdade, com crypto)
 │   ├── armazenamento.js    Salva as fichas no navegador
 │   └── tutorial.js         Tour guiado (botão Ajuda)
 ├── sistemas/
 │   └── dnd5e-2014.js       O "encaixe" de regras do D&D 2014
-├── vendor/pdf-lib.min.js   Biblioteca pronta para ler PDF (licença MIT)
+├── vendor/                 Bibliotecas prontas: pdf-lib, PeerJS, qrcode (licença MIT)
 ├── manifest.webmanifest    Permite "instalar" o site na tela do celular
 └── icone.svg               Ícone do app
 ```
@@ -28,6 +38,13 @@ app/
 - **`sistemas/`** guarda as regras. Para adicionar outro sistema (Tormenta, D&D 2024), cria-se outro arquivo com as mesmas funções (`atributos`, `pericias`, `calcular`, `importarDoPdf`).
 - **`importar-pdf.js`** só transforma o PDF numa lista de campos com posição na página.
 - **`calcular()`** refaz modificadores, perícias e salvaguardas a partir dos atributos. Assim o app não depende de números digitados errado no PDF.
+
+## Como o mestre IA funciona (um "agente")
+
+1. A TV manda para a IA: as instruções de mestre, as fichas do grupo, o combate, as anotações e a conversa.
+2. A IA responde com narração e/ou **chamadas de ferramenta**: `pedir_teste`, `pedir_ataque`, `rolar_dados`, `alterar_pv`, `iniciar_combate`, `anotar`...
+3. O código executa: o celular do jogador mostra o botão **Rolar**, a ficha muda sozinha, a ordem de iniciativa aparece na TV.
+4. O resultado volta para a IA, que continua narrando. A IA nunca inventa um número de dado.
 
 ## Pegadinha da ficha traduzida
 
@@ -45,6 +62,5 @@ Depois, abra `http://localhost:8000` no navegador. (Na etapa de publicar no GitH
 
 ## O que vem depois
 
-- 2b: tela do mestre no PC/TV, conectada aos celulares
-- 2c: mestre de IA com ferramentas (pede rolagens, muda PV, gasta magia)
+- 2d: mapa e imagens geradas para as cenas; voz melhor (paga, com limite de gasto)
 - Ficha escaneada/foto (via IA), exportar de volta para PDF, modo offline

@@ -21,6 +21,7 @@
     <i id="statusMesa" class="status">conectando…</i>
   </div>
   <div class="mesa-botoes">
+    <button id="btnIA" class="btn">Mestre IA</button>
     <button id="btnConvidar" class="btn">Convidar jogadores</button>
     <label class="btn">Imagem da cena<input id="arqCena" type="file" accept="image/*" hidden></label>
     <button id="btnVoz" class="btn" aria-pressed="true">Voz: ligada</button>
@@ -32,12 +33,22 @@
   <section class="cena" aria-label="Cena atual">
     <div id="cenaImg" class="cena-img"></div>
     <div class="cena-sombra"></div>
+    <div id="tituloCena" class="titulo-cena" hidden></div>
     <div id="narracao" class="narracao" aria-live="polite">
-      <p>A aventura ainda não começou. Convide os jogadores e escreva a primeira narração lá embaixo.</p>
+      <p>A aventura ainda não começou. Convide os jogadores e toque em <b>Mestre IA</b> para começar.</p>
     </div>
+    <div id="pensando" class="pensando" hidden><span class="pontos"><i></i><i></i><i></i></span> <span id="pensandoTexto">O mestre está pensando…</span></div>
   </section>
 
   <aside class="grupo">
+    <section id="painelCombate" class="painel-combate" hidden>
+      <h2>Combate <small id="rodada"></small></h2>
+      <ol id="ordemCombate" class="ordem"></ol>
+    </section>
+    <section id="painelPedidos" class="painel-pedidos" hidden>
+      <h2>Esperando rolagem</h2>
+      <ul id="pedidos" class="pedidos"></ul>
+    </section>
     <h2>O grupo</h2>
     <div id="cartoes" class="cartoes"></div>
     <h2>Rolagens</h2>
@@ -46,17 +57,44 @@
 </main>
 
 <footer class="mesa-rodape">
-  <form id="formNarrar" class="form-narrar">
-    <label for="txtNarrar">Narração do mestre <small>(na etapa 2c, a IA escreve aqui sozinha)</small></label>
+  <form id="formFalar" class="form-narrar">
+    <label for="txtFalar">Falar com o mestre <small>(os jogadores também podem escrever pelo celular)</small></label>
     <div>
-      <textarea id="txtNarrar" rows="2" placeholder="Ex.: O primeiro floco de neve pousa no seu chifre quando a trilha sai da mata..."></textarea>
-      <button class="btn principal" type="submit">Narrar</button>
+      <select id="quemFala" aria-label="Quem está falando"></select>
+      <textarea id="txtFalar" rows="2" placeholder="Ex.: Eu entro na taverna e procuro alguém que saiba das pegadas."></textarea>
+      <button id="btnMic" class="btn mic" type="button" aria-label="Falar pelo microfone" title="Falar pelo microfone" hidden>🎤</button>
+      <button class="btn principal" type="submit">Enviar</button>
     </div>
   </form>
 </footer>
 
 <!-- Anúncio grande de rolagem -->
 <div id="anuncio" class="anuncio" hidden aria-live="assertive"></div>
+
+<!-- Aviso de erro da IA -->
+<div id="erroIA" class="erro-ia" hidden role="alert">
+  <p id="erroTexto"></p>
+  <div><button id="erroTentar" class="btn principal">Tentar de novo</button> <button id="erroFechar" class="btn">Fechar</button></div>
+</div>
+
+<!-- Configuração do mestre IA -->
+<dialog id="dlgIA" class="dialogo dialogo-ia">
+  <form id="formIA" method="dialog">
+    <h3>Mestre IA</h3>
+    <label>Chave da IA (Google Gemini, grátis)
+      <input id="iaChave" type="password" autocomplete="off" spellcheck="false" placeholder="Cole aqui a chave">
+    </label>
+    <p class="dica">Crie a sua em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (botão <b>Create API key</b>). A chave fica salva só neste aparelho e vai direto para o Google.</p>
+    <fieldset id="iaAventuras" class="aventuras"><legend>Aventura</legend></fieldset>
+    <textarea id="iaPropria" rows="4" hidden placeholder="Ex.: O grupo precisa escoltar uma caravana de especiarias por um deserto onde há bandidos e um djinn preso numa lâmpada."></textarea>
+    <p id="iaMsg" class="msg-ia"></p>
+    <div class="rodape-ia">
+      <button type="button" class="btn" id="iaCancelar">Cancelar</button>
+      <button type="button" class="btn" id="iaContinuar" hidden>Continuar aventura salva</button>
+      <button type="submit" class="btn principal" id="iaComecar">Começar aventura nova</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- Convite com QR code -->
 <dialog id="dlgConvite" class="dialogo">

@@ -23,6 +23,7 @@ Um mestre de RPG com IA para jogar com os amigos na mesma mesa: o PC (ou a TV) n
 │   ├── ia/mestre.js        O agente mestre: instruções + ferramentas + ciclo
 │   ├── ia/aventuras.js     Aventuras prontas
 │   ├── ia/imagens.js       Ilustração de cada cena (grátis ou Gemini pago)
+│   ├── ia/voz.js           Voz do narrador (Gemini ou navegador), em fila, com legenda
 │   ├── importar-pdf.js     Lê os campos do PDF (não sabe nada de D&D)
 │   ├── dados.js            Rolador de dados (sorteio de verdade, com crypto)
 │   ├── armazenamento.js    Salva as fichas no navegador

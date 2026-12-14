@@ -12,6 +12,7 @@ import { criarMestre } from './ia/mestre.js';
 import { escolherModelo } from './ia/gemini.js';
 import { AVENTURAS } from './ia/aventuras.js';
 import { gerarImagem } from './ia/imagens.js';
+import { criarVoz, VOZES_GEMINI } from './ia/voz.js';
 import { rolar, descrever } from './dados.js';
 
 const $ = (s) => document.querySelector(s);
@@ -225,7 +226,7 @@ desenharNarracao();
 function narrar(texto) {
   diario.push({ quem: 'mestre', texto });
   guardarDiario();
-  const comVoz = vozLigada && 'speechSynthesis' in window && vozesPt().length > 0;
+  const comVoz = vozLigada && (iaConfig.voz || 'gemini') !== 'desligada';
   desenharNarracao(comVoz);
   if (comVoz) falar(texto, $('#narracao p.atual'));
   mesa?.enviarTodos({ tipo: 'narracao', texto: limpar(texto) });
@@ -245,35 +246,21 @@ $('#btnHistorico').addEventListener('click', () => {
   $('#listaHistorico').scrollTop = 1e6;
 });
 
-// ---------- Voz (grátis, do navegador) ----------
-// O narrador usa uma voz; cada NPC ganha um tom e velocidade próprios,
-// calculados a partir do nome (assim o mesmo NPC sempre soa igual).
+// ---------- Voz do narrador (veja js/ia/voz.js) ----------
 // Enquanto fala, a frase da vez acende na tela, como uma legenda.
-function hashNome(nome) { let h = 0; for (const c of nome) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
-function vozesPt() { return 'speechSynthesis' in window ? speechSynthesis.getVoices().filter((v) => v.lang?.toLowerCase().startsWith('pt')) : []; }
+const voz = criarVoz({
+  config: () => ({ motor: vozLigada ? (iaConfig.voz || 'gemini') : 'desligada', vozGemini: iaConfig.vozGemini || 'Charon', chave: iaConfig.chave }),
+  aoAviso: (texto) => { $('#erroTexto').textContent = texto; $('#erroTentar').hidden = true; $('#erroIA').hidden = false; setTimeout(() => { $('#erroIA').hidden = true; $('#erroTentar').hidden = false; }, 8000); },
+});
 function falar(texto, paragrafo) {
-  const vozes = vozesPt();
-  const narrador = vozes.find((v) => /br/i.test(v.lang)) || vozes[0];
   const spans = paragrafo ? [...paragrafo.querySelectorAll('.p-voz')] : [];
-  const mostrarTudo = () => spans.forEach((s) => s.classList.remove('por-dizer', 'falando'));
-  pedacosDe(texto).forEach((p, i) => {
-    const fala = new SpeechSynthesisUtterance(p.t);
-    fala.lang = 'pt-BR';
-    if (p.npc) {
-      const h = hashNome(p.npc);
-      fala.voice = vozes.length > 1 ? vozes[h % vozes.length] : narrador;
-      fala.pitch = 0.6 + (h % 9) / 10; fala.rate = 0.9 + ((h >> 4) % 4) / 20;
-    } else { if (narrador) fala.voice = narrador; fala.pitch = 1; fala.rate = 0.95; }
-    fala.onstart = () => {
+  voz.falar(pedacosDe(texto), {
+    frase(i) {
       spans.forEach((s, j) => { s.classList.toggle('por-dizer', j > i); s.classList.toggle('falando', j === i); });
       spans[i]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    };
-    fala.onend = () => { if (i === spans.length - 1) mostrarTudo(); };
-    fala.onerror = mostrarTudo;
-    speechSynthesis.speak(fala);
+    },
+    fim() { spans.forEach((s) => s.classList.remove('por-dizer', 'falando')); },
   });
-  // Segurança: se a voz travar, mostra o texto inteiro depois de um tempo
-  setTimeout(mostrarTudo, 4000 + texto.length * 90);
 }
 
 // ---------- Botões do topo ----------
@@ -285,7 +272,7 @@ atualizarBotaoVoz();
 $('#btnVoz').addEventListener('click', () => {
   vozLigada = !vozLigada;
   gravar('mestre-rpg:mesa-voz', vozLigada);
-  if (!vozLigada) speechSynthesis?.cancel();
+  if (!vozLigada) voz.parar();
   atualizarBotaoVoz();
 });
 
@@ -534,7 +521,7 @@ if (Reconhecer) {
     if (rec) { rec.stop(); return; }
     rec = new Reconhecer();
     rec.lang = 'pt-BR'; rec.interimResults = true;
-    speechSynthesis?.cancel();
+    voz.parar();
     $('#btnMic').classList.add('ouvindo');
     rec.onresult = (ev) => { $('#txtFalar').value = [...ev.results].map((r) => r[0].transcript).join(' '); };
     rec.onend = () => { rec = null; $('#btnMic').classList.remove('ouvindo'); };
@@ -558,12 +545,30 @@ function abrirConfigIA(msg = '') {
   $('#formIA').aventura.value = iaConfig.aventura || 'nova';
   $('#iaPropria').value = iaConfig.propria || '';
   $('#formIA').imagens.value = iaConfig.imagens || 'gratis';
+  $('#iaVoz').value = iaConfig.voz || 'gemini';
+  $('#iaVozGemini').value = iaConfig.vozGemini || 'Charon';
+  $('#iaVozGemini').disabled = $('#iaVoz').value !== 'gemini';
   $('#iaPropria').hidden = iaConfig.aventura !== 'propria';
   $('#iaMsg').textContent = msg;
   $('#iaContinuar').hidden = !(ler('mestre-rpg:ia-historico', []).length && iaConfig.modelo);
   if (!$('#dlgIA').open) $('#dlgIA').showModal();
 }
 $('#btnIA').addEventListener('click', () => abrirConfigIA());
+$('#iaVozGemini').innerHTML = VOZES_GEMINI.map((v) => `<option value="${v.id}">${esc(v.nome)}</option>`).join('');
+$('#iaVoz').addEventListener('change', () => { $('#iaVozGemini').disabled = $('#iaVoz').value !== 'gemini'; });
+$('#iaTestarVoz').addEventListener('click', async () => {
+  const motor = $('#iaVoz').value;
+  if (motor === 'desligada') return;
+  const chave = $('#iaChave').value.trim();
+  if (motor === 'gemini' && !chave) { $('#iaMsg').textContent = 'Cole a chave da IA para testar a voz do Gemini.'; return; }
+  $('#iaMsg').textContent = 'Gerando a voz…';
+  try {
+    await voz.testar({ motor, chave, vozGemini: $('#iaVozGemini').value });
+    $('#iaMsg').textContent = '';
+  } catch (e) {
+    $('#iaMsg').textContent = e.status === 429 ? 'O limite grátis da voz do Gemini acabou por hoje. A voz do navegador continua funcionando.' : `Não consegui gerar a voz do Gemini (${e.message}).`;
+  }
+});
 $('#iaCancelar').addEventListener('click', () => $('#dlgIA').close());
 
 async function prepararMestre() {
@@ -576,7 +581,7 @@ async function prepararMestre() {
   try {
     // Só pergunta os modelos de novo se a chave mudou
     const modelos = chave === iaConfig.chave && iaConfig.modelo ? iaConfig : await escolherModelo(chave);
-    iaConfig = { ...iaConfig, chave, aventura, propria, imagens: $('#formIA').imagens.value || 'gratis', modelo: modelos.modelo, reserva: modelos.reserva };
+    iaConfig = { ...iaConfig, chave, aventura, propria, imagens: $('#formIA').imagens.value || 'gratis', voz: $('#iaVoz').value, vozGemini: $('#iaVozGemini').value, modelo: modelos.modelo, reserva: modelos.reserva };
     gravar('mestre-rpg:ia-config', iaConfig);
   } catch (e) {
     $('#iaMsg').textContent = e.amigavel || `Não consegui usar essa chave: ${e.message}`;

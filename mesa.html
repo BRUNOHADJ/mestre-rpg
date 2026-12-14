@@ -88,6 +88,17 @@
     </label>
     <p class="dica">Crie a sua em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (botão <b>Create API key</b>). A chave fica salva só neste aparelho e vai direto para o Google.</p>
     <fieldset id="iaAventuras" class="aventuras"><legend>Aventura</legend></fieldset>
+    <fieldset class="aventuras voz-config"><legend>Voz do narrador</legend>
+      <div class="linha-voz">
+        <select id="iaVoz" aria-label="Tipo de voz">
+          <option value="gemini">Gemini (natural, grátis com limite por dia)</option>
+          <option value="navegador">Navegador (grátis, mais robótica)</option>
+          <option value="desligada">Sem voz</option>
+        </select>
+        <select id="iaVozGemini" aria-label="Voz do Gemini"></select>
+        <button type="button" class="btn" id="iaTestarVoz">Testar voz</button>
+      </div>
+    </fieldset>
     <fieldset class="aventuras"><legend>Imagens das cenas</legend>
       <label><input type="radio" name="imagens" value="gratis"><b>Grátis</b><small>Pollinations: sem custo, pode demorar até 1 minuto para aparecer.</small></label>
       <label><input type="radio" name="imagens" value="gemini"><b>Gemini (pago)</b><small>Mais bonitas. Cerca de R$ 0,25 por imagem; precisa de faturamento ativo no Google. Limite de 40 por aventura.</small></label>

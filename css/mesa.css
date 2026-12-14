@@ -189,6 +189,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .aventuras b { font-weight: 700; }
 .aventuras small { color: var(--suave); }
 .msg-ia { color: #f3a0aa; min-height: 1.2em; }
+.linha-voz { display: flex; gap: 8px; flex-wrap: wrap; }
+.linha-voz select { flex: 1 1 200px; background: var(--bg); border: 1px solid var(--linha); border-radius: 10px; padding: 8px 10px; }
 .rodape-ia { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 
 @media (max-width: 800px) {

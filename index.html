@@ -18,12 +18,19 @@
 <header class="topo">
   <h1>Mestre RPG</h1>
   <div class="topo-botoes">
+    <button id="btnMesa" class="botao-fantasma" hidden>Mesa</button>
     <button id="btnAjuda" class="botao-fantasma" hidden>Ajuda</button>
     <button id="btnTrocar" class="botao-fantasma" hidden>Fichas</button>
   </div>
 </header>
 
 <main id="app">
+  <!-- Última fala do mestre (chega da tela da mesa) -->
+  <div id="falaMestre" class="fala-mestre" hidden aria-live="polite">
+    <b>Mestre</b>
+    <p id="falaTexto"></p>
+    <button id="fecharFala" class="botao-fantasma" aria-label="Esconder fala do mestre">Ok</button>
+  </div>
   <!-- Tela inicial (quando ainda não há ficha) -->
   <section id="vazio" class="vazio">
     <svg class="d20-grande" viewBox="0 0 100 100" aria-hidden="true">
@@ -40,6 +47,7 @@
     </label>
     <button id="btnBranco" class="botao-secundario">Criar ficha em branco</button>
     <p id="msgImport" class="msg" role="status"></p>
+    <p class="link-mesa">Vai mestrar no PC ou na TV? <a href="mesa.html">Abrir a tela da mesa</a></p>
   </section>
 
   <!-- A ficha (preenchida pelo main.js) -->
@@ -96,10 +104,13 @@
 
 <!-- Janela de edição -->
 <dialog id="dlgEditar" class="dialogo"></dialog>
+<!-- Janela para entrar na mesa -->
+<dialog id="dlgMesa" class="dialogo"></dialog>
 <!-- Janela para trocar de ficha -->
 <dialog id="dlgFichas" class="dialogo"></dialog>
 
 <script src="vendor/pdf-lib.min.js"></script>
+<script src="vendor/peerjs.min.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@ import { lerCamposDoPdf } from './importar-pdf.js';
 import { rolar, descrever, sinal } from './dados.js';
 import { carregar, salvar, novoId } from './armazenamento.js';
 import { iniciarTutorial, jaViu } from './tutorial.js';
+import { entrarNaMesa, codigoValido } from './conexao.js';
 
 // ---------- Estado do app ----------
 let estado = carregar();          // { ativa, lista: [fichas] }
@@ -22,7 +23,7 @@ const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const fichaAtiva = () => estado.lista.find((f) => f.id === estado.ativa) || null;
-function guardar() { salvar(estado); }
+function guardar() { salvar(estado); enviarFichaLogo(); }
 
 // =====================================================================
 // Importação
@@ -53,6 +54,8 @@ $('#arquivoPdf').addEventListener('change', async (ev) => {
     avisoImport = true;
     abaAtual = 'principal';
     desenhar();
+    if (codigoPendente) { conectarMesa(codigoPendente); codigoPendente = null; }
+    else if (conexaoMesa) enviarFichaLogo();
     if (!jaViu()) setTimeout(tutorial, 400);
   } catch (e) {
     console.error(e);
@@ -81,6 +84,7 @@ function desenhar() {
   $('#btnDados').hidden = !f;
   $('#btnTrocar').hidden = !estado.lista.length;
   $('#btnAjuda').hidden = !f;
+  $('#btnMesa').hidden = !f;
   if (!f) return;
 
   const c = sistema.calcular(f);
@@ -287,6 +291,10 @@ function mostrarResultado(titulo, res, acoes = []) {
   $('#resFechar').focus();
 
   historico.unshift({ titulo, total: res.total, detalhe: descrever(res) });
+  // Se estiver na mesa, a rolagem aparece na TV também
+  if (conexaoMesa?.conectado() && res.detalhes.length) {
+    conexaoMesa.enviar({ tipo: 'rolagem', nome: fichaAtiva()?.nome || '?', titulo, total: res.total, detalhe: descrever(res), natural: res.natural });
+  }
   historico = historico.slice(0, 30);
   desenharHistorico();
 }
@@ -589,11 +597,127 @@ function tutorial() {
     { alvo: '#niveisMagia', titulo: 'Magias', texto: 'Na aba <b>Magias</b>: cada círculo é um espaço de magia. Lançou uma magia? <b>Toque num círculo</b> para gastá-lo. O descanso longo recupera todos.', antes: () => irPara(f.magia ? 'magias' : 'combate') },
     { alvo: '#btnDados', titulo: 'Dados livres', texto: 'Precisa rolar outra coisa? O botão vermelho abre a <b>bandeja de dados</b>: escolha os dados (ex.: d6 duas vezes = 2d6), ajuste o modificador e role.', antes: () => irPara('principal') },
     { alvo: '#abas', titulo: 'Abas', texto: '<b>Ficha</b>: atributos e perícias. <b>Combate</b>: ataques, condições e descanso. <b>Magias</b>. <b>Itens</b>: moedas e equipamento (dá pra editar). <b>História</b>: personalidade e aparência.' },
+    { alvo: '#btnMesa', titulo: 'Jogando com o grupo', texto: 'Quando o mestre abrir a mesa no PC ou na TV, toque em <b>Mesa</b> e digite o código de 4 letras (ou leia o QR code da TV). Sua vida e suas rolagens aparecem na tela de todo mundo.', antes: () => irPara('principal') },
     { alvo: '#btnEditar', titulo: 'Algo errado?', texto: 'Se algum número veio diferente da sua ficha, toque em <b>Editar ficha</b> para corrigir atributos, CA, vida e perícias treinadas. Tudo fica salvo neste celular.' },
   ].filter((p) => !p.alvo || p.alvo !== '#niveisMagia' || f.magia);
   iniciarTutorial(passos);
 }
 $('#btnAjuda').addEventListener('click', tutorial);
+
+// =====================================================================
+// Mesa: conexão com a tela do PC/TV
+// =====================================================================
+let conexaoMesa = null;
+let codigoMesa = null;
+let estadoMesa = 'fora'; // fora | conectando | conectado
+let codigoPendente = (location.hash.match(/^#mesa-([A-Za-z]{4})$/) || [])[1]?.toUpperCase() || null;
+if (codigoPendente) history.replaceState(null, '', location.pathname);
+
+// Só o que a TV precisa saber (nada de história nem equipamento)
+function resumoFicha(f) {
+  const c = sistema.calcular(f);
+  return {
+    id: f.id, nome: f.nome, classe: f.classe, nivel: f.nivel, raca: f.raca,
+    pvAtual: f.pvAtual, pvMax: f.pvMax, pvTemp: f.pvTemp, ca: f.ca, condicoes: f.condicoes,
+    percepcaoPassiva: c.percepcaoPassiva, iniciativa: c.iniciativa,
+    espacos: (f.magia?.niveis || []).map((n) => ({ nivel: n.nivel, total: n.total, usados: n.usados })),
+  };
+}
+let timerEnvio = 0;
+function enviarFichaLogo() {
+  clearTimeout(timerEnvio);
+  timerEnvio = setTimeout(() => {
+    const f = fichaAtiva();
+    if (f && conexaoMesa?.conectado()) conexaoMesa.enviar({ tipo: 'ficha', ficha: resumoFicha(f) });
+  }, 250);
+}
+
+function atualizarBotaoMesa() {
+  const b = $('#btnMesa');
+  b.classList.toggle('conectado', estadoMesa === 'conectado');
+  b.textContent = estadoMesa === 'conectado' ? `Mesa ${codigoMesa}` : estadoMesa === 'conectando' ? 'Conectando…' : 'Mesa';
+}
+
+function conectarMesa(cod) {
+  sairDaMesa();
+  codigoMesa = cod.toUpperCase();
+  estadoMesa = 'conectando';
+  atualizarBotaoMesa();
+  conexaoMesa = entrarNaMesa(codigoMesa, {
+    aoAbrir: () => { estadoMesa = 'conectado'; atualizarBotaoMesa(); enviarFichaLogo(); },
+    aoMensagem: receberDaMesa,
+    aoFechar: () => { if (conexaoMesa) { estadoMesa = 'conectando'; atualizarBotaoMesa(); } },
+    aoErro: (tipo) => {
+      const cod = codigoMesa;
+      sairDaMesa();
+      mostrarAviso(tipo === 'mesa-nao-encontrada'
+        ? `Não achei a mesa ${cod}. Confira o código na tela do PC/TV e se ela está aberta.`
+        : 'Perdi a conexão com a mesa. Toque em Mesa para entrar de novo.');
+    },
+  });
+}
+// "Oi" a cada 5 s, pra mesa saber que o celular continua aqui
+setInterval(() => { if (conexaoMesa?.conectado()) conexaoMesa.enviar({ tipo: 'oi' }); }, 5000);
+// Ao fechar a página, avisa a mesa
+window.addEventListener('pagehide', () => { if (conexaoMesa?.conectado()) conexaoMesa.enviar({ tipo: 'tchau' }); });
+
+function sairDaMesa() {
+  if (conexaoMesa?.conectado()) conexaoMesa.enviar({ tipo: 'tchau' });
+  conexaoMesa?.sair();
+  conexaoMesa = null;
+  estadoMesa = 'fora';
+  atualizarBotaoMesa();
+}
+function receberDaMesa(msg) {
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.tipo === 'narracao') mostrarFala(msg.texto);
+  if (msg.tipo === 'bemvindo' && Array.isArray(msg.narracoes) && msg.narracoes.length) mostrarFala(msg.narracoes.at(-1));
+}
+function mostrarFala(texto) {
+  $('#falaTexto').textContent = String(texto || '');
+  $('#falaMestre').hidden = false;
+}
+$('#fecharFala').addEventListener('click', () => { $('#falaMestre').hidden = true; });
+
+$('#btnMesa').addEventListener('click', () => {
+  const dlg = $('#dlgMesa');
+  const conectado = estadoMesa !== 'fora';
+  dlg.innerHTML = conectado ? `
+    <form method="dialog">
+      <h3>Mesa ${esc(codigoMesa)}</h3>
+      <p>${estadoMesa === 'conectado' ? 'Você está na mesa. Sua vida, condições e rolagens aparecem na tela do mestre.' : 'Tentando reconectar à mesa…'}</p>
+      <div class="rodape-dlg">
+        <button type="button" class="botao-fantasma dano" data-sair>Sair da mesa</button>
+        <button type="submit" class="botao-principal">Ok</button>
+      </div>
+    </form>` : `
+    <form method="dialog" id="formMesa">
+      <h3>Entrar na mesa</h3>
+      <label>Código que aparece na tela do PC/TV
+        <input id="inpCodigo" class="codigo-input" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+      </label>
+      <p id="erroCodigo" class="msg"></p>
+      <div class="rodape-dlg">
+        <button type="button" class="botao-fantasma" data-fechar>Cancelar</button>
+        <button type="submit" class="botao-principal">Entrar</button>
+      </div>
+      <p class="link-mesa">Você é o mestre? <a href="mesa.html">Abrir a tela da mesa neste aparelho</a></p>
+    </form>`;
+  dlg.querySelector('[data-sair]')?.addEventListener('click', () => { sairDaMesa(); dlg.close(); });
+  dlg.querySelector('[data-fechar]')?.addEventListener('click', () => dlg.close());
+  dlg.querySelector('#formMesa')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const cod = $('#inpCodigo').value.trim().toUpperCase();
+    if (!codigoValido(cod)) { $('#erroCodigo').textContent = 'O código tem 4 letras.'; return; }
+    dlg.close();
+    conectarMesa(cod);
+  });
+  dlg.showModal();
+});
+
+// Chegou pelo QR code (#mesa-ABCD) e já tem ficha? Entra direto.
+if (codigoPendente && fichaAtiva()) { conectarMesa(codigoPendente); codigoPendente = null; }
+else if (codigoPendente) $('#msgImport').textContent = `Importe sua ficha para entrar na mesa ${codigoPendente}.`;
 
 // Começa!
 desenharHistorico();

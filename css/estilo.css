@@ -273,3 +273,16 @@ textarea.texto { width: 100%; min-height: 160px; border: 1px solid var(--linha);
 
 .tut-entra { animation: tutEntra .3s ease-out; }
 @keyframes tutEntra { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
+
+/* ---------- Mesa (conexão com o PC) ---------- */
+.topo .botao-fantasma.conectado { background: #ffffff; color: var(--dragao); border-color: #fff; }
+.fala-mestre {
+  position: sticky; top: 64px; z-index: 4; margin: 10px 0 0; background: var(--cartao); border: 2px solid var(--dragao-claro);
+  border-radius: var(--raio); padding: 10px 14px; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; box-shadow: 0 6px 18px #0003;
+}
+.fala-mestre b { font-family: Cinzel, serif; color: var(--dragao-claro); grid-column: 1; }
+.fala-mestre p { margin: 0; grid-column: 1; max-height: 30vh; overflow: auto; }
+.fala-mestre button { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.link-mesa { font-size: 15px; }
+.link-mesa a { color: var(--dragao-claro); font-weight: 700; }
+.codigo-input { font: 700 34px Cinzel, serif !important; text-align: center; letter-spacing: .2em; text-transform: uppercase; }

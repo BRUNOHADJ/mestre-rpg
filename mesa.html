@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mestre RPG: mesa</title>
+<meta name="theme-color" content="#7a1424">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/mesa.css">
+</head>
+<body>
+
+<header class="mesa-topo">
+  <h1>Mestre RPG</h1>
+  <div class="codigo-mesa">
+    <span>Código da mesa</span>
+    <b id="codigo">····</b>
+    <i id="statusMesa" class="status">conectando…</i>
+  </div>
+  <div class="mesa-botoes">
+    <button id="btnConvidar" class="btn">Convidar jogadores</button>
+    <label class="btn">Imagem da cena<input id="arqCena" type="file" accept="image/*" hidden></label>
+    <button id="btnVoz" class="btn" aria-pressed="true">Voz: ligada</button>
+    <button id="btnTela" class="btn">Tela cheia</button>
+  </div>
+</header>
+
+<main class="mesa">
+  <section class="cena" aria-label="Cena atual">
+    <div id="cenaImg" class="cena-img"></div>
+    <div class="cena-sombra"></div>
+    <div id="narracao" class="narracao" aria-live="polite">
+      <p>A aventura ainda não começou. Convide os jogadores e escreva a primeira narração lá embaixo.</p>
+    </div>
+  </section>
+
+  <aside class="grupo">
+    <h2>O grupo</h2>
+    <div id="cartoes" class="cartoes"></div>
+    <h2>Rolagens</h2>
+    <ol id="feed" class="feed"></ol>
+  </aside>
+</main>
+
+<footer class="mesa-rodape">
+  <form id="formNarrar" class="form-narrar">
+    <label for="txtNarrar">Narração do mestre <small>(na etapa 2c, a IA escreve aqui sozinha)</small></label>
+    <div>
+      <textarea id="txtNarrar" rows="2" placeholder="Ex.: O primeiro floco de neve pousa no seu chifre quando a trilha sai da mata..."></textarea>
+      <button class="btn principal" type="submit">Narrar</button>
+    </div>
+  </form>
+</footer>
+
+<!-- Anúncio grande de rolagem -->
+<div id="anuncio" class="anuncio" hidden aria-live="assertive"></div>
+
+<!-- Convite com QR code -->
+<dialog id="dlgConvite" class="dialogo">
+  <h3>Entrem na mesa!</h3>
+  <p>Aponte a câmera do celular para o código, ou abra o site e toque em <b>Mesa</b>.</p>
+  <div id="qr" class="qr"></div>
+  <p class="codigo-grande" id="codigoConvite"></p>
+  <p class="link" id="linkConvite"></p>
+  <form method="dialog"><button class="btn principal">Fechar</button></form>
+</dialog>
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script type="module" src="js/mesa.js"></script>
+</body>
+</html>
